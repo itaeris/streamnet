@@ -37,7 +37,7 @@ watch(() => props.active, (on) => {
 
 function listen() {
     const stop = (event) => router.on(event, () => emit('cancel'));
-    stops = ['error', 'exception', 'invalid', 'cancel'].map(stop);
+    stops = ['error', 'exception', 'invalid', 'cancel', 'networkError'].map(stop);
 }
 
 listen();
