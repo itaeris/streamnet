@@ -27,7 +27,9 @@ class MikrotikPollerTest extends TestCase
             'mikrotik.wan_interface' => 'ether1-ISP',
         ]);
 
-        Http::fake(function ($request) {
+        $at = now()->subMinutes(10);
+
+        Http::fake(function ($request) use ($at) {
             $path = parse_url($request->url(), PHP_URL_PATH) ?: '';
 
             $body = match (true) {
@@ -55,8 +57,8 @@ class MikrotikPollerTest extends TestCase
                     'serial-number' => 'ABC',
                 ],
                 str_ends_with($path, '/system/clock') => [
-                    'date' => '2026-10-28',
-                    'time' => '13:00:00',
+                    'date' => $at->format('Y-m-d'),
+                    'time' => $at->format('H:i:s'),
                     'time-zone-name' => 'Asia/Jakarta',
                 ],
                 str_ends_with($path, '/interface/monitor-traffic') => [[
@@ -93,7 +95,7 @@ class MikrotikPollerTest extends TestCase
                 ]],
                 str_ends_with($path, '/log') => [[
                     '.id' => '*10',
-                    'time' => '2026-10-28 13:00:00',
+                    'time' => $at->format('Y-m-d H:i:s'),
                     'topics' => 'account,error',
                     'message' => 'login failure for user admin from 1.2.3.4 via winbox',
                 ]],
@@ -116,7 +118,7 @@ class MikrotikPollerTest extends TestCase
                     'address' => '10.10.10.5',
                     'via' => 'winbox',
                     'group' => 'full',
-                    'when' => '2026-10-28 13:00:00',
+                    'when' => $at->format('Y-m-d H:i:s'),
                 ]],
                 str_ends_with($path, '/ip/service') => [[
                     'name' => 'www',
