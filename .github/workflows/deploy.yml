@@ -109,20 +109,37 @@ jobs:
             echo "VITE_REVERB_SCHEME=${scheme:-https}"
           } >> "$GITHUB_ENV"
 
-      - uses: docker/build-push-action@v6
-        with:
-          builder: streamnet-builder
-          context: .
-          push: true
-          tags: |
-            itaeris/streamnet_app:latest
-            itaeris/streamnet_app:${{ github.sha }}
-          build-args: |
-            VITE_REVERB_APP_KEY=${{ env.VITE_REVERB_APP_KEY }}
-            VITE_REVERB_PORT=${{ env.VITE_REVERB_PORT }}
-            VITE_REVERB_SCHEME=${{ env.VITE_REVERB_SCHEME }}
-          cache-from: type=gha,scope=streamnet-app
-          cache-to: type=gha,scope=streamnet-app,mode=max
+      - name: Build and push
+        env:
+          VITE_REVERB_APP_KEY: ${{ env.VITE_REVERB_APP_KEY }}
+          VITE_REVERB_PORT: ${{ env.VITE_REVERB_PORT }}
+          VITE_REVERB_SCHEME: ${{ env.VITE_REVERB_SCHEME }}
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          for attempt in 1 2 3 4 5; do
+            if docker buildx build \
+              --builder streamnet-builder \
+              --build-arg "VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY}" \
+              --build-arg "VITE_REVERB_PORT=${VITE_REVERB_PORT}" \
+              --build-arg "VITE_REVERB_SCHEME=${VITE_REVERB_SCHEME}" \
+              --cache-from type=gha,scope=streamnet-app \
+              --cache-to type=gha,scope=streamnet-app,mode=max \
+              --tag "itaeris/streamnet_app:latest" \
+              --tag "itaeris/streamnet_app:${GITHUB_SHA}" \
+              --push \
+              . >"$log" 2>&1; then
+              cat "$log"
+              exit 0
+            fi
+            cat "$log" >&2
+            if ! grep -Eqi 'DeadlineExceeded|deadline exceeded|504 Gateway|failed to authorize|failed to fetch oauth token|i/o timeout|TLS handshake timeout|connection reset by peer|unexpected EOF' "$log"; then
+              exit 1
+            fi
+            echo "Docker Hub tidak menjawab (percobaan ${attempt}/5)." >&2
+            sleep $((attempt * 15))
+          done
+          exit 1
 
   deploy:
     name: Deploy to Server
